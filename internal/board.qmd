@@ -1,0 +1,851 @@
+---
+title: Science board
+title-block-banner: true
+toc: false
+page-layout: full
+include-in-header:
+  text: |
+    <meta name="robots" content="noindex, nofollow">
+---
+
+```{=html}
+<style>
+  /* Everything is scoped to #wcb so it can't leak into the rest of the site. */
+  #wcb {
+    --wcb-lane: #ebebe6;
+    --wcb-line: #c9c9c2;
+    --wcb-ink: #2b2b2b;
+    --wcb-muted: #6c6c66;
+    --wcb-accent: #325d88;      /* sandstone primary */
+    --wcb-danger: #a33a3a;     /* only for Delete */
+    --wcb-late: #7a5510;       /* a target date that has passed: calm, not alarming */
+    --wcb-yellow: #f7e27e;
+    --wcb-mint: #b9e2cb;
+    --wcb-blue: #b7d3ee;
+    --wcb-rose: #f3c1c6;
+    color: var(--wcb-ink);
+  }
+  #wcb * { box-sizing: border-box; }
+  #wcb .wcb-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  #wcb .wcb-spacer { flex: 1; }
+  #wcb .wcb-status { font-size: 0.9rem; color: var(--wcb-muted); }
+  #wcb button {
+    font: inherit; cursor: pointer; color: var(--wcb-ink);
+    border: 1px solid var(--wcb-line); background: #fff;
+    border-radius: 6px; padding: 5px 12px;
+  }
+  #wcb button:hover:not(:disabled) { border-color: var(--wcb-accent); }
+  #wcb button:disabled { opacity: .35; cursor: default; }
+  #wcb button.primary { background: var(--wcb-accent); border-color: var(--wcb-accent); color: #fff; }
+  #wcb button.danger { color: var(--wcb-danger); }
+  #wcb :focus-visible { outline: 3px solid var(--wcb-accent); outline-offset: 2px; }
+
+  #wcb .wcb-banner {
+    margin: 0 0 12px; padding: 8px 12px; background: #fff8d6;
+    border: 1px solid #e3d48a; border-radius: 6px; font-size: 0.9rem;
+  }
+  #wcb [hidden] { display: none !important; }
+
+  #wcb .wcb-lock { margin: 8vh auto; text-align: center; max-width: 420px; }
+  #wcb .wcb-lock p { color: var(--wcb-muted); }
+  #wcb .wcb-linkform { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+  #wcb .wcb-linkform label { font-size: 0.85rem; color: var(--wcb-muted); }
+  #wcb .wcb-linkform input { font: inherit; padding: 8px; border: 1px solid var(--wcb-line); border-radius: 6px; }
+
+  #wcb .wcb-picker h2, #wcb .wcb-boardbar h2 { margin: 0; padding: 0; border: 0; font-size: 1.3rem; font-weight: 600; }
+  #wcb .wcb-picker h2 { margin-bottom: 14px; }
+  #wcb .wcb-people { display: flex; gap: 14px; flex-wrap: wrap; }
+  #wcb .wcb-person {
+    flex: 1 1 240px; max-width: 340px; text-align: left; padding: 18px 20px;
+    background: var(--wcb-lane); border: 1px solid var(--wcb-line); border-radius: 8px;
+  }
+  #wcb .wcb-person:hover { border-color: var(--wcb-accent); }
+  #wcb .wcb-person { display: flex; align-items: center; gap: 16px; }
+  #wcb .wcb-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; flex: none; background: var(--wcb-line); }
+  #wcb .wcb-avatar.small { width: 44px; height: 44px; }
+  #wcb .wcb-person .name { display: block; font-size: 1.15rem; font-weight: 600; }
+  #wcb .wcb-person .sub { display: block; margin-top: 4px; font-size: 0.9rem; color: var(--wcb-muted); }
+  #wcb .wcb-gantt { margin-top: 8px; padding: 16px 18px; background: var(--wcb-lane); border-radius: 8px; }
+  #wcb .wcb-gantt h3 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+  #wcb .gtop { display: flex; align-items: baseline; gap: 6px 18px; flex-wrap: wrap; margin-bottom: 10px; }
+  #wcb .gtop .opt { font-size: 0.85rem; color: var(--wcb-muted); margin-left: auto; }
+  #wcb .gscroll { overflow-x: auto; }
+  #wcb .ggrid { --label-w: 200px; position: relative; display: grid; grid-template-columns: var(--label-w) 1fr; min-width: 620px; align-items: center; }
+  #wcb .ghead { position: relative; height: 24px; }
+  #wcb .ghead span { position: absolute; top: 5px; padding-left: 4px; font-size: 11px; color: var(--wcb-muted); white-space: nowrap; }
+  #wcb .glabel {
+    display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 0;
+    padding: 4px 10px 4px 0; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    border-bottom: 1px solid rgba(0,0,0,.06);
+  }
+  #wcb .glabel.late { color: var(--wcb-late); }
+  #wcb .gtrack { position: relative; height: 30px; border-bottom: 1px solid rgba(0,0,0,.06); }
+  #wcb .gbar { position: absolute; top: 6px; height: 18px; min-width: 5px; padding: 0; border: 0; border-radius: 4px; }
+  #wcb .gbar.late { outline: 2px dashed var(--wcb-late); outline-offset: 0; }
+  #wcb .gbar.open { border-right: 2px dashed rgba(0,0,0,.35); border-radius: 4px 0 0 4px; }
+  #wcb .goverlay { position: absolute; top: 24px; bottom: 0; left: var(--label-w); right: 0; pointer-events: none; }
+  #wcb .gline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--wcb-line); }
+  #wcb .gtoday { position: absolute; top: -24px; bottom: 0; width: 2px; background: var(--wcb-accent); }
+  #wcb .gtoday::after { content: 'Today'; position: absolute; top: 5px; left: 5px; font-size: 11px; font-weight: 600; color: var(--wcb-accent); }
+  #wcb .gempty { margin: 0; color: var(--wcb-muted); font-size: 0.92rem; }
+  #wcb .wcb-progress { margin-top: 8px; padding: 16px 18px; background: var(--wcb-lane); border-radius: 8px; }
+  #wcb .wcb-progress h3 { margin: 0 0 4px; font-size: 1.05rem; font-weight: 600; }
+  #wcb .wcb-stats, #wcb .wcb-hint { margin: 0 0 10px; color: var(--wcb-muted); font-size: 0.92rem; }
+  #wcb .wcb-chart svg { width: 100%; height: auto; display: block; }
+  #wcb .wcb-chart .grid { stroke: var(--wcb-line); stroke-width: 1; }
+  #wcb .wcb-chart text { fill: var(--wcb-muted); font-size: 11px; font-family: inherit; }
+  #wcb .wcb-legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 0.9rem; }
+  #wcb .wcb-legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  #wcb .wcb-boardbar { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+
+  #wcb .wcb-board {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(200px, 1fr));
+    gap: 14px; overflow-x: auto; align-items: start; padding-bottom: 16px;
+  }
+  #wcb .lane {
+    background: var(--wcb-lane); border-radius: 8px; padding: 10px; min-height: 220px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  #wcb .lane.over { outline: 2px dashed var(--wcb-accent); outline-offset: -4px; }
+  #wcb .lane-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 4px; }
+  #wcb .lane-head h2 { margin: 0; padding: 0; border: 0; font-size: 1.05rem; font-weight: 600; }
+  #wcb .count { color: var(--wcb-muted); font-size: 0.85rem; }
+  #wcb .cards { display: flex; flex-direction: column; gap: 14px; min-height: 40px; }
+
+  #wcb .note {
+    border-radius: 3px 3px 10px 3px; padding: 12px 12px 8px;
+    box-shadow: 0 1px 1px rgba(0,0,0,.18), 0 6px 10px -6px rgba(0,0,0,.35);
+    cursor: grab; transform: rotate(var(--tilt, 0deg));
+  }
+  #wcb .note.dragging { opacity: .4; }
+  #wcb .note .text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.35; }
+  #wcb .note .due { margin-top: 8px; font-size: 0.8rem; color: rgba(0,0,0,.65); }
+  #wcb .note .due.late { color: var(--wcb-late); }
+  #wcb .note .tools { display: flex; gap: 4px; margin-top: 8px; }
+  #wcb .note .tools button { background: rgba(255,255,255,.55); border-color: transparent; padding: 1px 8px; font-size: 0.85rem; }
+  #wcb .note .tools button:hover:not(:disabled) { background: #fff; }
+  #wcb .note .tools .grow { flex: 1; }
+  #wcb .note.done .text { text-decoration: line-through; text-decoration-color: rgba(0,0,0,.4); }
+
+  #wcb .add { background: transparent; border: 1px dashed var(--wcb-muted); color: var(--wcb-muted); }
+  #wcb .add:hover:not(:disabled) { color: var(--wcb-accent); border-color: var(--wcb-accent); }
+
+  #wcb dialog {
+    border: none; border-radius: 10px; padding: 20px; width: min(420px, 92vw);
+    box-shadow: 0 20px 50px rgba(0,0,0,.35); color: var(--wcb-ink); font-family: inherit;
+  }
+  #wcb dialog::backdrop { background: rgba(0,0,0,.4); }
+  #wcb dialog h3 { margin: 0 0 12px; font-size: 1.2rem; }
+  #wcb dialog label { display: block; font-size: 0.85rem; color: var(--wcb-muted); margin: 12px 0 4px; }
+  #wcb dialog textarea, #wcb dialog input[type=date], #wcb dialog select {
+    width: 100%; font: inherit; padding: 8px; border: 1px solid var(--wcb-line);
+    border-radius: 6px; background: #fff; color: var(--wcb-ink);
+  }
+  #wcb dialog textarea { min-height: 96px; resize: vertical; }
+  #wcb .swatches { display: flex; gap: 10px; }
+  #wcb .swatches input { position: absolute; opacity: 0; }
+  #wcb .swatches label { margin: 0; width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+  #wcb .swatches input:checked + label { border-color: var(--wcb-ink); }
+  #wcb .swatches input:focus-visible + label { outline: 3px solid var(--wcb-accent); outline-offset: 2px; }
+  #wcb .dialog-actions { display: flex; gap: 8px; margin-top: 18px; }
+
+  @media (max-width: 760px) {
+    #wcb .ggrid { --label-w: 120px; }
+    #wcb .wcb-board { grid-template-columns: repeat(5, 82vw); scroll-snap-type: x mandatory; }
+    #wcb .lane { scroll-snap-align: start; }
+  }
+  @media (prefers-reduced-motion: reduce) { #wcb * { transition: none !important; } }
+</style>
+
+<div id="wcb">
+  <div class="wcb-bar">
+    <span class="wcb-status" id="wcb-status" role="status"></span>
+    <span class="wcb-spacer"></span>
+    <button id="wcb-signout" hidden>Sign out</button>
+  </div>
+  <div class="wcb-banner" id="wcb-banner" hidden></div>
+
+  <section class="wcb-lock" id="wcb-lock" hidden>
+    <h2>Sign in to see the board</h2>
+    <p>Only people on the allowed list can view or edit it.</p>
+    <button class="primary" id="wcb-signin">Sign in with Google</button>
+    <p>or</p>
+    <form id="wcb-linkForm" class="wcb-linkform">
+      <label for="wcb-email">Email</label>
+      <input type="email" id="wcb-email" autocomplete="email" required placeholder="name@hhmi.org">
+      <button type="submit">Email me a sign-in link</button>
+    </form>
+    <p id="wcb-lockError" role="alert"></p>
+  </section>
+
+  <section class="wcb-picker" id="wcb-picker" hidden>
+    <h2>Whose board?</h2>
+    <div class="wcb-people" id="wcb-people"></div>
+  </section>
+
+  <div class="wcb-boardbar" id="wcb-boardbar" hidden>
+    <button id="wcb-back">&larr; All boards</button>
+    <img class="wcb-avatar small" id="wcb-boardphoto" alt="">
+    <h2 id="wcb-boardname"></h2>
+  </div>
+
+  <main class="wcb-board" id="wcb-board" hidden></main>
+
+  <section class="wcb-gantt" id="wcb-gantt" hidden>
+    <div class="gtop">
+      <h3>Timeline</h3>
+      <ul class="wcb-legend" id="wcb-glegend"></ul>
+      <label class="opt"><input type="checkbox" id="wcb-ganttOld"> Show notes finished over 60 days ago</label>
+    </div>
+    <div class="gscroll" id="wcb-gbody"></div>
+  </section>
+
+  <section class="wcb-progress" id="wcb-progress" hidden>
+    <h3>Progress</h3>
+    <p class="wcb-stats" id="wcb-stats"></p>
+    <div class="wcb-chart" id="wcb-chart"></div>
+    <ul class="wcb-legend" id="wcb-legend"></ul>
+  </section>
+
+  <dialog id="wcb-editor">
+    <form method="dialog" id="wcb-editorForm">
+      <h3 id="wcb-editorTitle">New note</h3>
+      <label for="wcb-fText">Note</label>
+      <textarea id="wcb-fText" required></textarea>
+      <label for="wcb-fCol">Column</label>
+      <select id="wcb-fCol"></select>
+      <label for="wcb-fStart">Start date (optional, defaults to the day it was added)</label>
+      <input type="date" id="wcb-fStart">
+      <label for="wcb-fDue">Target date (optional, easy to change)</label>
+      <input type="date" id="wcb-fDue">
+      <label>Color</label>
+      <div class="swatches" id="wcb-swatches"></div>
+      <div class="dialog-actions">
+        <button type="submit" class="primary" value="save">Save note</button>
+        <button type="button" id="wcb-cancelBtn">Cancel</button>
+        <span class="wcb-spacer"></span>
+        <button type="button" class="danger" id="wcb-deleteBtn" hidden>Delete</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+
+<script type="module">
+// ---- Settings -------------------------------------------------------------
+// Paste your Firebase web-app config here to turn on shared, saved boards.
+// Leave as null to run in demo mode (notes saved only in this browser).
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAVOg5fa1ItEBF0w_WztECBLqBF9uyyA-8",
+  authDomain: "wclab-board.firebaseapp.com",
+  projectId: "wclab-board",
+  storageBucket: "wclab-board.firebasestorage.app",
+  messagingSenderId: "493863208164",
+  appId: "1:493863208164:web:16432154cd63a30d6018f1"
+};
+// const FIREBASE_CONFIG = { apiKey: '...', authDomain: '...', projectId: '...', appId: '...' };
+
+const COLUMNS = [
+  { id: 'next',    title: 'Next up' },
+  { id: 'doing',   title: 'In progress' },
+  { id: 'waiting', title: 'Waiting on someone' },
+  { id: 'done',    title: 'Done' },
+  { id: 'parked',  title: 'Parked' },
+];
+const PEOPLE = [
+  { id: 'david', name: 'David Wong-Campos', photo: '/images/board-david.jpg' },
+  { id: 'dalia', name: 'Dalia Ornelas',     photo: '/images/board-dalia.jpg' },
+  { id: 'jose',  name: 'Jose Zepeda',       photo: '/images/board-jose.jpg' },
+];
+const COLORS = { yellow: '#F7E27E', mint: '#B9E2CB', blue: '#B7D3EE', rose: '#F3C1C6' };
+
+// ---- Storage adapters -----------------------------------------------------
+function makeDemo() {
+  const KEY = 'wclab-postdoc-board-demo-v3';
+  const DAY = 864e5, now = Date.now();
+  let notes = [], events = [];
+  let nl = null, el = null;
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved) { notes = saved.notes || []; events = saved.events || []; }
+  } catch (e) {}
+  if (!notes.length) {
+    // Sample history so the progress chart has something to show in demo mode.
+    const ago = d => now - d * DAY;
+    const iso = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const seed = [
+      ['d1', 'jose',  'Draft a one-page research plan for the first year', 'next',  'yellow', 20, [], 10],
+      ['d2', 'jose',  'List 3 fellowships to apply for and their deadlines', 'next', 'blue',   18, [], 5],
+      ['d3', 'dalia', 'Set up a recurring check-in with each mentor',       'doing', 'mint',   16, [['doing', 11]], 4],
+      ['d4', 'dalia', 'Get safety training and instrument access sorted',   'done',  'rose',   14, [['doing', 10], ['done', 6]], -8],
+      ['d5', 'jose',  'Order the objective and mounts',                     'done',  'mint',   12, [['doing', 8], ['done', 3]], -2],
+      ['d6', 'jose',  'Align the new excitation path',                      'doing', 'yellow',  9, [['doing', 5]], -1],
+      ['d7', 'dalia', 'Write up the calibration protocol',                  'next',  'blue',    2, [], 12],
+    ];
+    seed.forEach(([id, board, text, col, color, created, moves, dueIn]) => {
+      const doneAt = col === 'done' ? ago(moves[moves.length - 1][1]) : null;
+      notes.push({ id, board, text, col, color, start: '', due: iso(now + dueIn * DAY), order: ago(created), createdAt: ago(created), doneAt });
+      events.push({ type: 'created', noteId: id, board, from: null, to: 'next', at: ago(created) });
+      let prev = 'next';
+      moves.forEach(([to, d]) => { events.push({ type: 'moved', noteId: id, board, from: prev, to, at: ago(d) }); prev = to; });
+    });
+  }
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify({ notes, events })); } catch (e) {}
+    nl && nl(notes.slice());
+    el && el(events.slice());
+  };
+  return {
+    demo: true,
+    onAuth(cb) { cb({ email: 'demo' }); },
+    subscribe(cb) { nl = cb; cb(notes.slice()); return () => { nl = null; }; },
+    subscribeEvents(cb) { el = cb; cb(events.slice()); return () => { el = null; }; },
+    async add(n) {
+      const id = 'n' + Date.now() + Math.random().toString(36).slice(2, 6);
+      notes.push({ ...n, id }); save(); return id;
+    },
+    async update(id, patch) { notes = notes.map(n => n.id === id ? { ...n, ...patch } : n); save(); },
+    async remove(id) { notes = notes.filter(n => n.id !== id); save(); },
+    async log(ev) { events.push(ev); save(); },
+    async signIn() {}, async signOut() {},
+    async sendLink() {}, async finishLink() {},
+  };
+}
+
+async function makeFirebase(cfg) {
+  const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const [app, auth, fs] = await Promise.all([
+    import(base + 'firebase-app.js'),
+    import(base + 'firebase-auth.js'),
+    import(base + 'firebase-firestore.js'),
+  ]);
+  const a = app.initializeApp(cfg);
+  const au = auth.getAuth(a);
+  const db = fs.getFirestore(a);
+  const col = fs.collection(db, 'notes');
+  const evCol = fs.collection(db, 'events');
+  const EMAIL_KEY = 'wcb-email-for-signin';
+  return {
+    demo: false,
+    async sendLink(email) {
+      await auth.sendSignInLinkToEmail(au, email, {
+        url: location.origin + location.pathname,
+        handleCodeInApp: true,
+      });
+      try { localStorage.setItem(EMAIL_KEY, email); } catch (e) {}
+    },
+    async finishLink() {
+      if (!auth.isSignInWithEmailLink(au, location.href)) return;
+      let email = null;
+      try { email = localStorage.getItem(EMAIL_KEY); } catch (e) {}
+      if (!email) email = prompt('Confirm your email to finish signing in:');
+      if (!email) return;
+      await auth.signInWithEmailLink(au, email, location.href);
+      try { localStorage.removeItem(EMAIL_KEY); } catch (e) {}
+      history.replaceState(null, '', location.pathname);
+    },
+    onAuth(cb) { auth.onAuthStateChanged(au, cb); },
+    subscribe(cb, onError) {
+      return fs.onSnapshot(col, snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
+    },
+    subscribeEvents(cb, onError) {
+      return fs.onSnapshot(evCol, snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))), onError);
+    },
+    async add(n) { const ref = await fs.addDoc(col, n); return ref.id; },
+    log(ev) { return fs.addDoc(evCol, ev); },
+    update(id, patch) { return fs.updateDoc(fs.doc(db, 'notes', id), patch); },
+    remove(id) { return fs.deleteDoc(fs.doc(db, 'notes', id)); },
+    signIn() { return auth.signInWithPopup(au, new auth.GoogleAuthProvider()); },
+    signOut() { return auth.signOut(au); },
+  };
+}
+
+// ---- UI -------------------------------------------------------------------
+const $ = id => document.getElementById('wcb-' + id);
+const boardEl = $('board'), lockEl = $('lock'), statusEl = $('status');
+const editor = $('editor');
+let store, notes = [], events = [], unsub = null, unsubEv = null, editingId = null, currentBoard = null, signedIn = false;
+let currentUser = '', eventsError = '';
+
+COLUMNS.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = c.title; $('fCol').appendChild(o); });
+Object.entries(COLORS).forEach(([name, hex], i) => {
+  const input = document.createElement('input');
+  input.type = 'radio'; input.name = 'wcb-color'; input.id = 'wcb-c-' + name; input.value = name;
+  if (i === 0) input.checked = true;
+  const label = document.createElement('label');
+  label.htmlFor = input.id; label.style.background = hex; label.title = name;
+  $('swatches').append(input, label);
+});
+
+function openEditor(note, colId) {
+  editingId = note ? note.id : null;
+  $('editorTitle').textContent = note ? 'Edit note' : 'New note';
+  $('fText').value = note ? note.text : '';
+  $('fCol').value = note ? note.col : colId;
+  $('fStart').value = note ? (note.start || '') : '';
+  $('fDue').value = note ? (note.due || '') : '';
+  document.getElementById('wcb-c-' + (note ? note.color : 'yellow')).checked = true;
+  $('deleteBtn').hidden = !note;
+  editor.showModal();
+  $('fText').focus();
+}
+
+$('cancelBtn').onclick = () => editor.close();
+$('deleteBtn').onclick = async () => {
+  if (editingId && confirm('Delete this note?')) {
+    const old = notes.find(n => n.id === editingId);
+    const r = await run(() => store.remove(editingId));
+    if (r.ok && old) logEvent({ type: 'deleted', noteId: old.id, board: old.board, from: old.col, to: null });
+    editor.close();
+  }
+};
+$('editorForm').addEventListener('submit', async e => {
+  const text = $('fText').value.trim();
+  if (!text) { e.preventDefault(); return; }
+  const data = {
+    text,
+    col: $('fCol').value,
+    start: $('fStart').value,
+    due: $('fDue').value,
+    color: document.querySelector('input[name=wcb-color]:checked').value,
+  };
+  if (editingId) {
+    const old = notes.find(n => n.id === editingId);
+    const changed = old && old.col !== data.col;
+    if (changed) { data.order = Date.now(); data.doneAt = data.col === 'done' ? Date.now() : null; }
+    const r = await run(() => store.update(editingId, data));
+    if (r.ok && changed) logEvent({ type: 'moved', noteId: editingId, board: old.board, from: old.col, to: data.col });
+  } else {
+    const now = Date.now();
+    const board = currentBoard;
+    const r = await run(() => store.add({
+      ...data, board, order: now, createdAt: now,
+      doneAt: data.col === 'done' ? now : null,
+    }));
+    if (r.ok) logEvent({ type: 'created', noteId: r.value, board, from: null, to: data.col });
+  }
+});
+
+async function run(fn) {
+  try { const value = await fn(); statusEl.textContent = ''; return { ok: true, value }; }
+  catch (err) { statusEl.textContent = 'Could not save: ' + (err.code || err.message); return { ok: false }; }
+}
+
+// Every create, move and delete is appended to an event log. That log is what the progress chart reads.
+function logEvent(ev) {
+  Promise.resolve(store.log({ ...ev, at: Date.now() })).catch(err => {
+    console.warn('event log failed', err);
+    statusEl.textContent = 'Saved, but progress tracking failed (' + (err.code || err.message) + '). Check the events rule in Firestore.';
+  });
+}
+
+async function setColumn(id, col, extra) {
+  const old = notes.find(n => n.id === id);
+  if (!old) return;
+  const changed = old.col !== col;
+  const patch = { col, ...extra };
+  if (changed) patch.doneAt = col === 'done' ? Date.now() : null;
+  const r = await run(() => store.update(id, patch));
+  if (r.ok && changed) logEvent({ type: 'moved', noteId: id, board: old.board, from: old.col, to: col });
+}
+
+function tiltFor(id) {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return (Math.abs(h) % 5 - 2) * 0.6 + 'deg';
+}
+
+function fmtDue(due) {
+  return new Date(due + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function personName(id) { const p = PEOPLE.find(x => x.id === id); return p ? p.name : ''; }
+
+function boardFromHash() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  return PEOPLE.some(p => p.id === id) ? id : null;
+}
+
+function showView() {
+  const picking = signedIn && !currentBoard;
+  $('picker').hidden = !picking;
+  $('boardbar').hidden = !(signedIn && currentBoard);
+  boardEl.hidden = !(signedIn && currentBoard);
+  if (currentBoard) {
+    $('boardname').textContent = personName(currentBoard);
+    $('boardphoto').src = PEOPLE.find(x => x.id === currentBoard).photo;
+  }
+  document.title = (currentBoard ? personName(currentBoard) + ' \u2013 ' : '') + 'Science board';
+}
+
+function renderPicker() {
+  const box = $('people');
+  box.textContent = '';
+  PEOPLE.forEach(p => {
+    const open = notes.filter(n => n.board === p.id && n.col !== 'done').length;
+    const b = document.createElement('button');
+    b.className = 'wcb-person';
+    const img = document.createElement('img'); img.className = 'wcb-avatar'; img.src = p.photo; img.alt = '';
+    const text = document.createElement('span');
+    const name = document.createElement('span'); name.className = 'name'; name.textContent = p.name;
+    const sub = document.createElement('span'); sub.className = 'sub';
+    sub.textContent = open + (open === 1 ? ' open note' : ' open notes');
+    text.append(name, sub);
+    b.append(img, text);
+    b.onclick = () => { location.hash = p.id; };
+    box.appendChild(b);
+  });
+}
+
+const DAY_MS = 864e5;
+const CHART_COLORS = { done: '#6bbf93', waiting: '#e8c070', doing: '#7fb0dd', next: '#d3d3cb', parked: '#c9bddb' };
+const fmtDay = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const startOfDay = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const nextDay = t => { const d = new Date(t); d.setDate(d.getDate() + 1); return d.getTime(); };
+
+// Replays the event log day by day: how many notes sat in each column at the end of each day.
+function buildSeries(board) {
+  const evs = events.filter(e => e.board === board).sort((a, b) => a.at - b.at);
+  if (!evs.length) return [];
+  const state = {};
+  const series = [];
+  let i = 0;
+  for (let d = startOfDay(evs[0].at); d <= Date.now(); d = nextDay(d)) {
+    const end = nextDay(d);
+    while (i < evs.length && evs[i].at < end) {
+      const e = evs[i++];
+      if (e.to) state[e.noteId] = e.to; else delete state[e.noteId];
+    }
+    const p = { day: d, next: 0, doing: 0, waiting: 0, done: 0, parked: 0 };
+    Object.values(state).forEach(c => { if (c in p) p[c]++; });
+    series.push(p);
+  }
+  return series.slice(-90);
+}
+
+function renderProgress() {
+  const sec = $('progress');
+  sec.hidden = !(signedIn && currentBoard);
+  if (sec.hidden) return;
+  const stats = $('stats'), chart = $('chart'), legend = $('legend');
+  chart.textContent = ''; legend.textContent = '';
+
+  if (eventsError) {
+    stats.textContent = '';
+    chart.textContent = 'Progress tracking is off: this account cannot read the event log (' + eventsError + '). Add the events rule in Firestore.';
+    return;
+  }
+
+  const evs = events.filter(e => e.board === currentBoard);
+  const nDone = notes.filter(n => n.board === currentBoard && n.col === 'done').length;
+  stats.textContent = evs.length
+    ? nDone + (nDone === 1 ? ' note' : ' notes') + ' finished so far.'
+    : 'Nothing here yet. Notes added or moved from now on will show up.';
+
+  const series = buildSeries(currentBoard);
+  if (series.length < 2) {
+    if (evs.length) chart.textContent = 'The chart appears once there are two days of activity.';
+    return;
+  }
+
+  const W = 800, H = 220, L = 34, R = 8, T = 8, B = 24, iw = W - L - R, ih = H - T - B;
+  const total = p => p.next + p.doing + p.waiting + p.done;
+  const maxV = Math.max(1, ...series.map(total));
+  const step = maxV <= 6 ? 1 : Math.ceil(maxV / 5);
+  const top = Math.ceil(maxV / step) * step;
+  const X = i => L + i * iw / (series.length - 1);
+  const Y = v => T + ih * (1 - v / top);
+
+  let svg = '';
+  for (let v = 0; v <= top; v += step) {
+    svg += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/>' +
+           '<text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + '</text>';
+  }
+  let base = series.map(() => 0);
+  ['done', 'waiting', 'doing', 'next', 'parked'].forEach(key => {
+    const upper = base.map((b, i) => b + series[i][key]);
+    const fwd = upper.map((v, i) => X(i) + ',' + Y(v)).join(' L');
+    const back = base.map((v, i) => X(i) + ',' + Y(v)).reverse().join(' L');
+    svg += '<path d="M' + fwd + ' L' + back + ' Z" fill="' + CHART_COLORS[key] + '"/>';
+    base = upper;
+  });
+  const last = series.length - 1, mid = last >> 1;
+  svg += '<text x="' + X(0) + '" y="' + (H - 6) + '" text-anchor="start">' + fmtDay(series[0].day) + '</text>' +
+         '<text x="' + X(mid) + '" y="' + (H - 6) + '" text-anchor="middle">' + fmtDay(series[mid].day) + '</text>' +
+         '<text x="' + X(last) + '" y="' + (H - 6) + '" text-anchor="end">' + fmtDay(series[last].day) + '</text>';
+
+  const now = series[last];
+  const label = 'Notes in each column over time. Today: ' + COLUMNS.map(c => now[c.id] + ' ' + c.title).join(', ') + '.';
+  chart.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + label + '">' + svg + '</svg>';
+
+  COLUMNS.forEach(c => {
+    const li = document.createElement('li');
+    const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = CHART_COLORS[c.id];
+    li.append(sw, c.title + ' ' + now[c.id]);
+    legend.appendChild(li);
+  });
+}
+
+const GANTT_COLORS = {   // [solid, tint]
+  done:    ['#6bbf93', '#cfe9db'],
+  doing:   ['#7fb0dd', '#d3e4f3'],
+  waiting: ['#e8c070', '#f5e6c4'],
+  next:    ['#b4b4ab', '#e2e2dc'],
+  parked:  ['#b9abd0', '#e4ddee'],
+};
+const parseDay = iso => new Date(iso + 'T00:00:00').getTime();
+const fmtDayY = t => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+// One bar per note. Start = start date, else the day it was added.
+// End = the day it was finished, else its target date, else today (open-ended, dashed edge).
+function renderGantt() {
+  const sec = $('gantt');
+  sec.hidden = !(signedIn && currentBoard);
+  if (sec.hidden) return;
+  const body = $('gbody');
+  body.textContent = '';
+  const lg = $('glegend'); lg.textContent = '';
+  COLUMNS.forEach(c => {
+    const li = document.createElement('li');
+    const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = GANTT_COLORS[c.id][0];
+    li.append(sw, c.title); lg.appendChild(li);
+  });
+
+  const today0 = startOfDay(Date.now());
+  const showOld = $('ganttOld').checked;
+  const rows = [];
+  notes.filter(n => n.board === currentBoard).forEach(n => {
+    const start = n.start ? parseDay(n.start) : (n.createdAt ? startOfDay(n.createdAt) : null);
+    if (start === null) return;
+    let end, open = false;
+    if (n.col === 'done' && n.doneAt) end = nextDay(startOfDay(n.doneAt));
+    else if (n.due) end = nextDay(parseDay(n.due));
+    else { end = nextDay(today0); open = true; }
+    if (end <= start) end = nextDay(start);
+    if (n.col === 'done' && !showOld && end < today0 - 60 * DAY_MS) return;
+    const late = n.col !== 'done' && n.col !== 'parked' && !!n.due && parseDay(n.due) < today0;
+    rows.push({ n, start, end, open, late });
+  });
+  if (!rows.length) {
+    const p = document.createElement('p'); p.className = 'gempty';
+    p.textContent = 'No notes yet. Notes show up here from the day they were added. Add a target date to give them an end.';
+    body.appendChild(p);
+    return;
+  }
+  rows.sort((a, b) => a.start - b.start || a.n.order - b.n.order);
+
+  const tMin = Math.min(...rows.map(r => r.start));
+  let tMax = Math.max(...rows.map(r => r.end), today0 + 14 * DAY_MS);
+  if (tMax - tMin < 28 * DAY_MS) tMax = tMin + 28 * DAY_MS;
+  const span = tMax - tMin;
+  const pct = t => ((t - tMin) / span * 100);
+
+  // ticks: weekly for short spans, monthly for long ones
+  const ticks = [];
+  if (span <= 84 * DAY_MS) {
+    const d = new Date(tMin); d.setDate(d.getDate() + ((8 - d.getDay()) % 7)); d.setHours(0, 0, 0, 0);   // next Monday
+    for (; d.getTime() < tMax; d.setDate(d.getDate() + 7)) ticks.push([d.getTime(), fmtDay(d.getTime())]);
+  } else {
+    const d = new Date(tMin); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() + 1);
+    for (; d.getTime() < tMax; d.setMonth(d.getMonth() + 1)) {
+      ticks.push([d.getTime(), d.toLocaleDateString(undefined, d.getMonth() === 0 ? { month: 'short', year: 'numeric' } : { month: 'short' })]);
+    }
+  }
+
+  const grid = document.createElement('div'); grid.className = 'ggrid';
+  grid.appendChild(document.createElement('div'));
+  const head = document.createElement('div'); head.className = 'ghead';
+  ticks.forEach(([t, label]) => {
+    const sp = document.createElement('span'); sp.style.left = pct(t) + '%'; sp.textContent = label; head.appendChild(sp);
+  });
+  grid.appendChild(head);
+
+  rows.forEach(({ n, start, end, open, late }) => {
+    const status = COLUMNS.find(c => c.id === n.col);
+    const desc = n.text + ' (' + (status ? status.title : n.col) + ', ' + fmtDayY(start) + ' to ' +
+      (open ? 'today, no target date' : fmtDayY(end - DAY_MS)) + (late ? ', past target' : '') + ')';
+
+    const label = document.createElement('button');
+    label.className = 'glabel' + (late ? ' late' : '');
+    label.textContent = n.text; label.title = desc;
+    label.onclick = () => openEditor(n);
+
+    const track = document.createElement('div'); track.className = 'gtrack';
+    const bar = document.createElement('button');
+    bar.className = 'gbar' + (late ? ' late' : '') + (open ? ' open' : '');
+    bar.style.left = pct(start) + '%';
+    bar.style.width = Math.max(pct(end) - pct(start), 0.4) + '%';
+    const [solid, tint] = GANTT_COLORS[n.col] || GANTT_COLORS.next;
+    const elapsed = n.col === 'parked' ? 0 : n.col === 'done' || late || open ? 100 : Math.max(0, Math.min(100, (Date.now() - start) / (end - start) * 100));
+    bar.style.background = 'linear-gradient(to right, ' + solid + ' ' + elapsed + '%, ' + tint + ' ' + elapsed + '%)';
+    bar.title = desc; bar.setAttribute('aria-label', desc);
+    bar.onclick = () => openEditor(n);
+    track.appendChild(bar);
+    grid.append(label, track);
+  });
+
+  const over = document.createElement('div'); over.className = 'goverlay';
+  ticks.forEach(([t]) => { const l = document.createElement('div'); l.className = 'gline'; l.style.left = pct(t) + '%'; over.appendChild(l); });
+  const td = document.createElement('div'); td.className = 'gtoday'; td.style.left = pct(Date.now()) + '%'; over.appendChild(td);
+  grid.appendChild(over);
+  body.appendChild(grid);
+}
+
+function refresh() { showView(); renderPicker(); if (currentBoard) render(); renderGantt(); renderProgress(); }
+
+function render() {
+  boardEl.textContent = '';
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  COLUMNS.forEach((c, ci) => {
+    const lane = document.createElement('section');
+    lane.className = 'lane'; lane.dataset.col = c.id;
+    const items = notes.filter(n => n.board === currentBoard && n.col === c.id).sort((a, b) => a.order - b.order);
+
+    const head = document.createElement('div'); head.className = 'lane-head';
+    const h2 = document.createElement('h2'); h2.textContent = c.title;
+    const count = document.createElement('span'); count.className = 'count'; count.textContent = items.length;
+    head.append(h2, count);
+
+    const cards = document.createElement('div'); cards.className = 'cards';
+    items.forEach(n => cards.appendChild(noteEl(n, ci, today)));
+
+    const add = document.createElement('button');
+    add.className = 'add'; add.textContent = 'Add note';
+    add.onclick = () => openEditor(null, c.id);
+
+    lane.append(head, cards, add);
+    wireDrop(lane, cards);
+    boardEl.appendChild(lane);
+  });
+}
+
+function noteEl(n, ci, today) {
+  const el = document.createElement('article');
+  el.className = 'note' + (n.col === 'done' ? ' done' : '');
+  el.style.background = COLORS[n.color] || COLORS.yellow;
+  el.style.setProperty('--tilt', tiltFor(n.id));
+  el.draggable = true; el.dataset.id = n.id;
+  if (n.createdAt) el.title = 'Added ' + new Date(n.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+  const text = document.createElement('div'); text.className = 'text'; text.textContent = n.text;
+  el.appendChild(text);
+
+  if (n.due) {
+    const due = document.createElement('div'); due.className = 'due';
+    const late = n.col !== 'done' && n.col !== 'parked' && new Date(n.due + 'T00:00:00') < today;
+    if (late) due.classList.add('late');
+    due.textContent = (late ? 'Past target: ' : 'Target ') + fmtDue(n.due);
+    el.appendChild(due);
+  }
+
+  const tools = document.createElement('div'); tools.className = 'tools';
+  const mk = (label, title, fn, disabled) => {
+    const b = document.createElement('button');
+    b.textContent = label; b.title = title; b.setAttribute('aria-label', title); b.disabled = !!disabled;
+    b.onclick = fn; return b;
+  };
+  // Parked is a side shelf: Done has no "next" arrow, and a parked note's back arrow returns it to Next up.
+  const NAV = { next: [null, 'doing'], doing: ['next', 'waiting'], waiting: ['doing', 'done'], done: ['waiting', null], parked: ['next', null] };
+  const [toLeft, toRight] = NAV[n.col] || [null, null];
+  const titleOf = id => (COLUMNS.find(c => c.id === id) || {}).title;
+  tools.append(
+    mk('\u2190', toLeft ? 'Move to ' + titleOf(toLeft) : 'Move left', () => setColumn(n.id, toLeft, { order: Date.now() }), !toLeft),
+    mk('\u2192', toRight ? 'Move to ' + titleOf(toRight) : 'Move right', () => setColumn(n.id, toRight, { order: Date.now() }), !toRight),
+  );
+  const grow = document.createElement('span'); grow.className = 'grow'; tools.appendChild(grow);
+  tools.appendChild(mk('Edit', 'Edit note', () => openEditor(n)));
+  el.appendChild(tools);
+
+  el.addEventListener('dragstart', e => {
+    e.dataTransfer.setData('text/plain', n.id);
+    e.dataTransfer.effectAllowed = 'move';
+    requestAnimationFrame(() => el.classList.add('dragging'));
+  });
+  el.addEventListener('dragend', () => el.classList.remove('dragging'));
+  return el;
+}
+
+function wireDrop(lane, cards) {
+  lane.addEventListener('dragover', e => { e.preventDefault(); lane.classList.add('over'); });
+  lane.addEventListener('dragleave', e => { if (!lane.contains(e.relatedTarget)) lane.classList.remove('over'); });
+  lane.addEventListener('drop', e => {
+    e.preventDefault(); lane.classList.remove('over');
+    const id = e.dataTransfer.getData('text/plain');
+    if (!id) return;
+    const siblings = [...cards.querySelectorAll('.note')].filter(el => el.dataset.id !== id);
+    const after = siblings.find(el => {
+      const r = el.getBoundingClientRect();
+      return e.clientY < r.top + r.height / 2;
+    });
+    const byId = Object.fromEntries(notes.map(n => [n.id, n]));
+    let order;
+    if (after) {
+      const idx = siblings.indexOf(after);
+      const next = byId[after.dataset.id].order;
+      const prev = idx > 0 ? byId[siblings[idx - 1].dataset.id].order : null;
+      order = prev === null ? next - 1 : (prev + next) / 2;
+    } else {
+      order = siblings.length ? byId[siblings[siblings.length - 1].dataset.id].order + 1 : Date.now();
+    }
+    setColumn(id, lane.dataset.col, { order });
+  });
+}
+
+// ---- Boot -----------------------------------------------------------------
+async function boot() {
+  try {
+    store = FIREBASE_CONFIG ? await makeFirebase(FIREBASE_CONFIG) : makeDemo();
+  } catch (err) {
+    lockEl.hidden = false;
+    $('lockError').textContent = 'Could not load Firebase: ' + err.message;
+    return;
+  }
+  if (store.demo) {
+    $('banner').hidden = false;
+    $('banner').textContent = 'Demo mode: notes are saved only in this browser. Add the Firebase config in board.qmd to share the board.';
+  }
+  $('signin').onclick = () => store.signIn().catch(err => { $('lockError').textContent = err.message; });
+  $('signout').onclick = () => store.signOut();
+  $('linkForm').hidden = !!store.demo;
+  $('linkForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('lockError');
+    try {
+      await store.sendLink($('email').value.trim());
+      err.textContent = 'Link sent. Open it in this same browser to finish signing in.';
+    } catch (ex) { err.textContent = ex.message; }
+  });
+  store.finishLink().catch(ex => { $('lockError').textContent = ex.message; });
+
+  $('back').onclick = () => { location.hash = ''; };
+  $('ganttOld').addEventListener('change', renderGantt);
+  window.addEventListener('hashchange', () => { currentBoard = boardFromHash(); refresh(); });
+  currentBoard = boardFromHash();
+
+  store.onAuth(user => {
+    if (unsub) { unsub(); unsub = null; }
+    if (unsubEv) { unsubEv(); unsubEv = null; }
+    if (!user) {
+      signedIn = false; notes = []; events = []; eventsError = ''; currentUser = '';
+      lockEl.hidden = false; $('signout').hidden = true;
+      showView();
+      return;
+    }
+    signedIn = true;
+    currentUser = user.email || '';
+    lockEl.hidden = true; $('signout').hidden = !!store.demo;
+    unsub = store.subscribe(list => { notes = list; refresh(); }, err => {
+      signedIn = false; showView();
+      lockEl.hidden = false;
+      $('lockError').textContent = 'Not allowed to read the board (' + (err.code || err.message) + '). Is this account on the allowed list?';
+    });
+    eventsError = '';
+    unsubEv = store.subscribeEvents(list => { events = list; renderProgress(); }, err => {
+      eventsError = err.code || err.message; renderProgress();
+    });
+    refresh();
+  });
+}
+boot();
+</script>
+```
